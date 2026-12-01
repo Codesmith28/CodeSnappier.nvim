@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>Fast, beautiful code snapshots for Neovim — noticeably snappier.</b><br>
-  Matches your active colorscheme, system font, and generates transparent screenshots.
+  Matches your active colorscheme and system monospace font, and generates clean edge-to-edge PNGs.
 </p>
 
 <p align="center">
@@ -16,9 +16,9 @@
 ## ✨ Features
 
 - 🎨 **Neovim Theme Matching**: Automatically extracts your editor's active colorscheme.
-- 🔤 **Smart Font Detection**: Matches your terminal font (Ghostty, Kitty, WezTerm, Alacritty) or system monospace.
-- 🫥 **Transparent PNGs**: Clean transparent background with 20px padding (no unwanted gradients or TIFF issues).
+- 🔤 **System Monospace by Default**: Uses the system monospace font (SF Mono/Menlo on macOS, fontconfig's monospace on Linux, Consolas on Windows); override it with `font_family`.
 - 🪟 **macOS Title Bar**: Displays macOS traffic lights and repository-relative breadcrumbs.
+- 🖼️ **Edge-to-Edge Output**: Solid theme background and no outer padding by default — the window fills the PNG. (Transparency and padding remain opt-in.)
 - ⚡ **Near-Instant (~98ms)**: Optimized Rust engine with non-blocking, detached async clipboard delivery.
 - 🦀 **Built From Source**: The native engine is compiled locally with Cargo. A Rust toolchain (`cargo` + `rustc`) is required — no prebuilt binaries are bundled or downloaded.
 
@@ -94,7 +94,7 @@ make build_generator
 
 | Command | Alias | Keymap (Visual) | Description |
 | :--- | :--- | :--- | :--- |
-| `:CodeSnappier` | `:CodeSnap` | `<leader>Cc` | Copies snapshot to clipboard strictly as transparent PNG. |
+| `:CodeSnappier` | `:CodeSnap` | `<leader>Cc` | Copies snapshot to clipboard strictly as PNG. |
 | `:CodeSnappierSave [path]` | `:CodeSnapSave` | `<leader>Cs` | Saves snapshot to disk strictly as PNG. |
 | `:CodeSnappierHighlight` | `:CodeSnapHighlight` | — | Interactively select lines to highlight before copying. |
 | `:CodeSnappierASCII` | `:CodeSnapASCII` | — | Copies snapshot as ASCII art text box. |
@@ -107,7 +107,10 @@ CodeSnappier works out of the box with zero configuration. You can customize any
 
 ```lua
 require("codesnappier").setup({
-  -- Custom font family (defaults to auto-detecting terminal / system monospace)
+  -- Font override. nil / "auto" = system monospace for your OS
+  -- (SF Mono/Menlo on macOS, fontconfig monospace on Linux, Consolas on
+  -- Windows). Use "terminal" to match your terminal emulator font, or any
+  -- installed family name such as "JetBrains Mono".
   font_family = nil,
 
   -- Default destination directory for :CodeSnappierSave
@@ -129,14 +132,16 @@ require("codesnappier").setup({
     -- Window styling
     window = {
       mac_window_bar = true,
-      margin = { x = 20, y = 20 },
+      -- Outer padding around the window. 0 = the window fills the PNG.
+      margin = { x = 0, y = 0 },
       shadow = { radius = 0, color = "#00000000" },
-      border = { width = 1, color = "#ffffff20" },
+      border = { width = 0, color = "#00000000" },
       radius = 12,
     },
 
-    -- Background: "#00000000" (transparent) or hex color ("#1e1e2e")
-    background = "#00000000",
+    -- Solid theme background by default. Set "#00000000" for transparency
+    -- (useful together with a non-zero window.margin).
+    background = nil,
 
     -- Watermark (disabled by default)
     watermark = nil,

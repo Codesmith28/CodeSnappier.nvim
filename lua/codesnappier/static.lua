@@ -1,11 +1,8 @@
-local font_utils = require("codesnappier.utils.font")
 local path_utils = require("codesnappier.utils.path")
-
-local detected_font = font_utils.get_font()
 
 return {
   config = {
-    font_family = nil, -- Optional explicit font. When nil/auto, follows p0 (terminal) -> p1 (system) -> p2 (fallback)
+    font_family = nil, -- Optional explicit font (e.g. "JetBrains Mono"). nil/"auto" = system monospace, "terminal" = active terminal font
     show_line_number = true,
     diff_config = {
       add_color = "#98C37960",
@@ -23,8 +20,8 @@ return {
           color = "#00000000",
         },
         margin = {
-          x = 20,
-          y = 20,
+          x = 0,
+          y = 0,
         },
         border = {
           width = 0,
@@ -32,7 +29,6 @@ return {
         },
         title_config = {
           color = "#ffffff",
-          font_family = detected_font,
         },
         radius = 12,
       },
@@ -41,22 +37,20 @@ return {
       line_number_color = nil,
       command_output_config = {
         prompt = "❯",
-        font_family = detected_font,
         prompt_color = "#F78FB3",
         command_color = "#98C379",
         string_arg_color = "#ff0000",
       },
       code_config = {
-        font_family = detected_font,
         breadcrumbs = {
           enable = true,
           separator = "/",
           color = "#80848b",
-          font_family = detected_font,
         },
       },
       watermark = nil,
-      background = "#00000000",
+      -- nil = solid background derived from the active colorscheme
+      background = nil,
     },
   },
   cwd = path_utils.back(path_utils.back(debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])"))),

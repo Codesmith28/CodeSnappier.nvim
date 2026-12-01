@@ -247,12 +247,9 @@ function font_utils.get_default_fonts_folders()
   return dirs
 end
 
---- Detect font following the prioritized fallback ladder:
---- p0: Terminal font (GUI guifont or terminal emulator: Ghostty, Kitty, Alacritty, WezTerm, iTerm2)
---- p1: System monospace font (fontconfig fc-match on Linux, macOS defaults, Windows system fonts)
---- p2: Generic fallback monospace font ("Menlo" on macOS, "Consolas" on Windows, "monospace" on Linux)
-function font_utils.detect_font()
-  -- p0: Terminal font (GUI guifont or terminal emulator configuration)
+--- Detect the terminal font (GUI guifont or terminal emulator config).
+--- This is opt-in: use `font_family = "terminal"` to match the terminal.
+function font_utils.detect_terminal_font()
   local is_gui = (vim.fn.has("gui_running") == 1) or vim.g.neovide or vim.g.goneovim
   if is_gui and vim.o.guifont and vim.o.guifont ~= "" then
     local cleaned = clean_font_name(vim.o.guifont)
@@ -261,12 +258,13 @@ function font_utils.detect_font()
     end
   end
 
-  local term_font = detect_terminal_font()
-  if term_font and term_font ~= "" then
-    return term_font
-  end
+  return detect_terminal_font()
+end
 
-  -- p1: System monospace font
+--- Detect the system monospace font for the current OS.
+--- This is the default font: macOS (SF Mono -> Menlo -> Monaco), Linux
+--- (fontconfig's monospace match) and Windows (Consolas -> Cascadia Code).
+function font_utils.detect_font()
   local detected = nil
   if platform_utils.is_linux() then
     detected = detect_linux_font()
@@ -280,7 +278,7 @@ function font_utils.detect_font()
     return detected
   end
 
-  -- p2: Robust OS-specific monospace fallback (never generic proportional "monospace")
+  -- Robust OS-specific monospace fallback (never generic proportional "monospace")
   if platform_utils.is_macos() then
     return "Menlo"
   elseif platform_utils.is_windows() then

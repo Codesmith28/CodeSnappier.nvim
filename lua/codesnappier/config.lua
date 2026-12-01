@@ -119,7 +119,8 @@ function config_module.get_config(detail)
     title = (buf_name and buf_name ~= "") and buf_name or "code"
   end
 
-  -- Resolve font: User explicit config -> p0 (terminal) -> p1 (system) -> p2 (fallback)
+  -- Resolve font: explicit override -> system monospace (default).
+  -- `font_family = "terminal"` opts into matching the terminal font.
   local explicit_font = static.config.font_family
     or (static.config.snapshot_config and static.config.snapshot_config.font_family)
     or (
@@ -129,7 +130,9 @@ function config_module.get_config(detail)
     )
 
   local resolved_font
-  if explicit_font and explicit_font ~= "" and explicit_font ~= "auto" then
+  if explicit_font == "terminal" then
+    resolved_font = font_utils.detect_terminal_font() or font_utils.get_font()
+  elseif explicit_font and explicit_font ~= "" and explicit_font ~= "auto" then
     resolved_font = explicit_font
   else
     resolved_font = font_utils.get_font()
@@ -155,6 +158,12 @@ function config_module.get_config(detail)
   end
   if snapshot_config.watermark then
     snapshot_config.watermark.font_family = snapshot_config.watermark.font_family or resolved_font
+  end
+
+  -- Solid background derived from the active colorscheme by default. Set
+  -- `background = "#00000000"` explicitly for a transparent image.
+  if snapshot_config.background == nil or snapshot_config.background == "" then
+    snapshot_config.background = theme_info.bg or "#1e1e2e"
   end
 
   -- Line number color default from theme

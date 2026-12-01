@@ -50,8 +50,14 @@ local function sources_newer_than(lib_path, plugin_root)
   local files = {
     manifest,
     path_utils.join(sep, generator_dir, "Cargo.lock"),
+    path_utils.join(sep, plugin_root, "vendor", "codesnap", "Cargo.toml"),
   }
   for _, source in ipairs(vim.fn.glob(path_utils.join(sep, generator_dir, "src", "**", "*.rs"), false, true)) do
+    table.insert(files, source)
+  end
+  for _, source in ipairs(
+    vim.fn.glob(path_utils.join(sep, plugin_root, "vendor", "codesnap", "src", "**", "*.rs"), false, true)
+  ) do
     table.insert(files, source)
   end
 

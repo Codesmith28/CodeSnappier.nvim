@@ -1,0 +1,112 @@
+use std::path::MAIN_SEPARATOR_STR;
+
+use cosmic_text::{Attrs, Family, Metrics};
+use regex::{escape, Regex};
+
+use crate::{edges::margin::Margin, utils::color::RgbaColor};
+
+use super::interface::{
+    component::{Component, ComponentContext},
+    style::{ComponentStyle, RawComponentStyle, Size},
+};
+
+const LINE_HEIGHT: f32 = 15.;
+
+pub struct Breadcrumbs {
+    children: Vec<Box<dyn Component>>,
+    path: Option<String>,
+}
+
+impl Component for Breadcrumbs {
+    fn name(&self) -> &'static str {
+        "Breadcrumbs"
+    }
+
+    fn children(&self) -> &Vec<Box<dyn Component>> {
+        &self.children
+    }
+
+    fn render_condition(&self, context: &ComponentContext) -> bool {
+        context.take_snapshot_params.code_config.breadcrumbs.enable
+    }
+
+    fn style(&self, context: &ComponentContext) -> RawComponentStyle {
+        let style = RawComponentStyle::default();
+
+        if !context.take_snapshot_params.code_config.breadcrumbs.enable {
+            return style;
+        }
+
+        self.path
+            .as_ref()
+            .map(|path| {
+                let attrs = Attrs::new().family(Family::Name(
+                    &context.take_snapshot_params.code_config.font_family,
+                ));
+                let (w, h) = context.font_renderer.lock().unwrap().measure_text(
+                    Metrics::new(12., LINE_HEIGHT),
+                    path,
+                    attrs,
+                );
+
+                style
+                    .clone()
+                    .size(Size::Num(w), Size::Num(h))
+                    .margin(Margin::default())
+            })
+            .unwrap_or(style)
+    }
+
+    fn draw_self(
+        &self,
+        pixmap: &mut tiny_skia::Pixmap,
+        context: &super::interface::component::ComponentContext,
+        render_params: &super::interface::component::RenderParams,
+        _style: &super::interface::style::ComponentStyle,
+        _parent_style: &ComponentStyle,
+    ) -> super::interface::render_error::Result<()> {
+        let config = context.take_snapshot_params.code_config.breadcrumbs.clone();
+
+        if let Some(ref path) = self.path {
+            let path = parse_separator(
+                path,
+                &context
+                    .take_snapshot_params
+                    .code_config
+                    .breadcrumbs
+                    .separator,
+            );
+            let color: RgbaColor = config.color.as_str().into();
+            let attrs = Attrs::new().color(color.into());
+            let attrs = attrs.family(Family::Name(
+                &context.take_snapshot_params.code_config.font_family,
+            ));
+
+            context.font_renderer.lock().unwrap().draw_text(
+                render_params.x,
+                render_params.y,
+                Metrics::new(12., LINE_HEIGHT),
+                vec![(&path, attrs)],
+                pixmap,
+            );
+        }
+
+        Ok(())
+    }
+}
+
+impl Breadcrumbs {
+    pub fn from(file_path: Option<String>) -> Breadcrumbs {
+        Breadcrumbs {
+            children: vec![],
+            path: file_path,
+        }
+    }
+}
+
+fn parse_separator(path_str: &str, separator: &str) -> String {
+    Regex::new(&escape(MAIN_SEPARATOR_STR))
+        .unwrap()
+        .replace_all(path_str, separator)
+        .to_string()
+}

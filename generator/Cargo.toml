@@ -7,7 +7,12 @@ edition = "2021"
 crate-type = ["cdylib"]
 
 [dependencies]
-codesnap = { version = "0.13.4", features = ["full"] }
+# Vendored, lightly patched copy of https://crates.io/crates/codesnap 0.13.4.
+# The patch makes text measurement use the configured font (upstream always
+# measured with its bundled Caskaydia font, which made text overflow the
+# window) and drops the bundled fonts in favour of system fonts.
+# See vendor/codesnap/PATCHES.md.
+codesnap = { path = "../vendor/codesnap", features = ["full"] }
 mlua = { version = "0.10.0", features = ["module", "luajit", "serialize"] }
 serde = { version = "1.0.204", features = ["derive"] }
 tokio = { version = "1.44.2", features = ["rt", "rt-multi-thread"] }

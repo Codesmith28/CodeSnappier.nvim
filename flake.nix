@@ -44,7 +44,9 @@
         pname = "codesnap-generator";
         inherit version;
         src = self;
-        sourceRoot = "${self.sourceInfo.name or "source"}/generator";
+        # Build the `generator` crate from the repo root so its vendored
+        # `codesnap` path dependency (../vendor/codesnap) is available.
+        buildAndTestSubdir = "generator";
         cargoLock.lockFile = ./generator/Cargo.lock;
 
         nativeBuildInputs = [
