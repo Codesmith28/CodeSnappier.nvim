@@ -37,7 +37,7 @@
 
 ## 📦 Installation
 
-> **Requires a Rust toolchain.** CodeSnappier compiles its native engine from source, so `cargo` and `rustc` must be installed (see [rustup.rs](https://rustup.rs)). The plugin builds automatically on first use, or eagerly via `build = "make build_generator"` below.
+> **Requires a Rust toolchain.** CodeSnappier compiles its native engine from source, so `cargo` and `rustc` must be installed (see [rustup.rs](https://rustup.rs)). The plugin compiles asynchronously in the background when loaded on startup (if not already built), or eagerly on install/update via `build = "make build_generator"` below.
 
 ### [lazy.nvim](https://github.com/folke/lazy.nvim)
 
@@ -45,6 +45,7 @@
 {
   "Codesmith28/CodeSnappier.nvim",
   build = "make build_generator",
+  event = "VeryLazy",
   cmd = { "CodeSnappier", "CodeSnappierSave", "CodeSnap", "CodeSnapSave" },
   keys = {
     { "<leader>Cc", "<cmd>CodeSnappier<cr>", mode = "x", desc = "Copy snapshot to clipboard" },
@@ -55,6 +56,8 @@
   },
 }
 ```
+
+> `event = "VeryLazy"` (or `lazy = false`) ensures CodeSnappier loads at startup so background compilation runs before your first snapshot command, instead of being deferred until `cmd`/`keys` is triggered.
 
 <details>
 <summary>Other plugin managers (Packer, vim-plug)</summary>

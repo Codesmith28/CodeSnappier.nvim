@@ -17,6 +17,9 @@ if [[ "${1:-}" == "--release" ]]; then
   CARGO_FLAGS=(--release)
 fi
 
+# Run Cargo from the repo root so .cargo/config.toml (e.g. macOS dynamic_lookup)
+# always applies regardless of the caller's working directory.
+cd "$REPO_ROOT"
 cargo build "${CARGO_FLAGS[@]}" --manifest-path "$REPO_ROOT/generator/Cargo.toml"
 
 LIB_EXT="so"

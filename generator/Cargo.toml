@@ -16,8 +16,6 @@ codesnap = { path = "../vendor/codesnap", features = ["full"] }
 mlua = { version = "0.10.0", features = ["module", "luajit", "serialize"] }
 serde = { version = "1.0.204", features = ["derive"] }
 tokio = { version = "1.44.2", features = ["rt", "rt-multi-thread"] }
-# Statically vendor OpenSSL for Linux and Windows builds
-openssl = { version = "0.10", features = ["vendored"] }
 arboard = { version = "3.6", default-features = false, features = ["image-data"] }
 cosmic-text = { version = "0.14", default-features = false }
 

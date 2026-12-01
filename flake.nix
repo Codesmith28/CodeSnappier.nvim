@@ -54,17 +54,16 @@
           pkgs.rustPlatform.bindgenHook
         ];
 
-        buildInputs = [
-          pkgs.libuv.dev
-          pkgs.openssl
-        ];
+        buildInputs =
+          [
+            pkgs.libuv.dev
+          ]
+          ++ lib.optionals stdenv.hostPlatform.isLinux [
+            # Used transitively on Linux by codesnap -> reqwest -> native-tls -> openssl-sys.
+            pkgs.openssl
+          ];
 
         env = {
-          # Use the system OpenSSL rather than the vendored copy pinned in
-          # generator/Cargo.toml (vendoring is only needed for cross-compiled
-          # release binaries, not for a native Nix build).
-          OPENSSL_NO_VENDOR = 1;
-
           # On Darwin, undefined symbols are resolved at load time against
           # Neovim's LuaJIT runtime.
           RUSTFLAGS = lib.optionalString stdenv.hostPlatform.isDarwin "-C link-arg=-undefined -C link-arg=dynamic_lookup";
