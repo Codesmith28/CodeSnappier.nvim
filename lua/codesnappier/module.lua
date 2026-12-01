@@ -69,9 +69,9 @@ local function latest_source_mtime(plugin_root)
   for _, source in ipairs(vim.fn.glob(path_utils.join(sep, generator_dir, "src", "**", "*.rs"), true, true)) do
     table.insert(files, source)
   end
-  for _, source in ipairs(
-    vim.fn.glob(path_utils.join(sep, plugin_root, "vendor", "codesnap", "src", "**", "*.rs"), true, true)
-  ) do
+  for _, source in
+    ipairs(vim.fn.glob(path_utils.join(sep, plugin_root, "vendor", "codesnap", "src", "**", "*.rs"), true, true))
+  do
     table.insert(files, source)
   end
 
