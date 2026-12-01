@@ -6,13 +6,26 @@ local modal = require("codesnappier.modal")
 local path = require("codesnappier.path")
 local path_utils = require("codesnappier.utils.path")
 
--- Prepare the Rust generator module
-local generator = module.load_generator()
-
 local main = {
   cwd = static.cwd,
   highlight_mode_config = nil,
 }
+
+-- Start compiling (if needed) as soon as Neovim finishes loading the module,
+-- without blocking startup or any snapshot command.
+vim.schedule(function()
+  module.ensure_built_async()
+end)
+
+local function get_generator()
+  local generator, err = module.load_generator()
+  if not generator then
+    local level = module.build_status() == "failed" and vim.log.levels.ERROR or vim.log.levels.WARN
+    vim.notify("CodeSnappier: " .. (err or "native generator is not available"), level)
+    return nil
+  end
+  return generator
+end
 
 function main.setup(config)
   static.config = table_utils.merge_config(static.config, config == nil and {} or config)
@@ -29,6 +42,10 @@ function main.save(save_path, detail)
     detail = save_path
     save_path = nil
   end
+  local generator = get_generator()
+  if not generator then
+    return
+  end
   local resolved_path = path_utils.resolve_save_path(save_path)
 
   local parent_dir = vim.fs.dirname(resolved_path)
@@ -44,7 +61,14 @@ end
 
 --- Fast non-blocking clipboard copy for generated image snapshots
 --- @param config table
-local function copy_snapshot_image(config)
+--- @param generator table|nil
+--- @return boolean
+local function copy_snapshot_image(config, generator)
+  generator = generator or get_generator()
+  if not generator then
+    return false
+  end
+
   if vim.fn.has("linux") == 1 and generator.get_png_bytes then
     local is_wayland = (vim.env.WAYLAND_DISPLAY ~= nil and vim.env.WAYLAND_DISPLAY ~= "")
       or (vim.env.WAYLAND_SOCKET ~= nil and vim.env.WAYLAND_SOCKET ~= "")
@@ -57,7 +81,7 @@ local function copy_snapshot_image(config)
         if job > 0 then
           vim.fn.jobsend(job, bytes)
           vim.fn.jobclose(job, "stdin")
-          return
+          return true
         end
       end
     elseif is_x11 and vim.fn.executable("xclip") == 1 then
@@ -67,7 +91,7 @@ local function copy_snapshot_image(config)
         if job > 0 then
           vim.fn.jobsend(job, bytes)
           vim.fn.jobclose(job, "stdin")
-          return
+          return true
         end
       end
     end
@@ -75,16 +99,23 @@ local function copy_snapshot_image(config)
 
   -- Native generator copy (macOS NSPasteboard, Windows Win32 clipboard, or Linux arboard fallback)
   generator.copy(config)
+  return true
 end
 
 -- Copy snapshot into clipboard
 --- @param detail_or_path any
 --- @param maybe_detail table|nil
 function main.copy(detail_or_path, maybe_detail)
+  local generator = get_generator()
+  if not generator then
+    return
+  end
   local detail = type(detail_or_path) == "table" and detail_or_path
     or (type(maybe_detail) == "table" and maybe_detail or nil)
   local config = config_module.get_config(detail)
-  copy_snapshot_image(config)
+  if not copy_snapshot_image(config, generator) then
+    return
+  end
   pcall(vim.cmd, "delmarks <>")
   vim.notify("The snapshot is copied into clipboard successfully!", vim.log.levels.INFO)
 end
@@ -93,6 +124,10 @@ end
 --- @param detail_or_path any
 --- @param maybe_detail table|nil
 function main.copy_ascii(detail_or_path, maybe_detail)
+  local generator = get_generator()
+  if not generator then
+    return
+  end
   local detail = type(detail_or_path) == "table" and detail_or_path
     or (type(maybe_detail) == "table" and maybe_detail or nil)
   local config = config_module.get_config(detail)
@@ -104,6 +139,9 @@ end
 --- @param detail_or_path any
 --- @param maybe_detail table|nil
 function main.copy_highlight(detail_or_path, maybe_detail)
+  if not get_generator() then
+    return
+  end
   local detail = type(detail_or_path) == "table" and detail_or_path
     or (type(maybe_detail) == "table" and maybe_detail or nil)
   local original_config = config_module.get_config(detail)
@@ -142,7 +180,9 @@ function main.copy_highlight(detail_or_path, maybe_detail)
       { start_line, end_line, static.config.highlight_color },
     }
 
-    copy_snapshot_image(config)
+    if not copy_snapshot_image(config) then
+      return
+    end
     pcall(vim.cmd, "delmarks <>")
     vim.notify("The snapshot is copied into clipboard successfully!", vim.log.levels.INFO)
   end)
@@ -154,6 +194,9 @@ function main.save_highlight(save_path, detail)
   if type(save_path) == "table" and detail == nil then
     detail = save_path
     save_path = nil
+  end
+  if not get_generator() then
+    return
   end
   local resolved_path = path_utils.resolve_save_path(save_path)
   local original_config = config_module.get_config(detail)
@@ -194,7 +237,11 @@ function main.save_highlight(save_path, detail)
       vim.fn.mkdir(parent_dir, "p")
     end
 
-    generator.save(resolved_path, config)
+    local active_generator = get_generator()
+    if not active_generator then
+      return
+    end
+    active_generator.save(resolved_path, config)
     pcall(vim.cmd, "delmarks <>")
     vim.notify("Save snapshot in " .. resolved_path .. " successfully", vim.log.levels.INFO)
   end)

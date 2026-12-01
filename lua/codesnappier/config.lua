@@ -198,8 +198,12 @@ function config_module.get_config(detail)
   end
 
   local theme_name = snapshot_config.theme
-  if theme_name:match("://") or theme_name:match("@") then
-    theme_name = module.load_generator().parse_code_theme(theme_name)
+  if type(theme_name) == "string" and (theme_name:match("://") or theme_name:match("@")) then
+    local generator, err = module.load_generator()
+    if not generator then
+      error("CodeSnappier: " .. (err or "native generator is not available"), 0)
+    end
+    theme_name = generator.parse_code_theme(theme_name)
   end
 
   local config = table_utils.assign(snapshot_config, {
