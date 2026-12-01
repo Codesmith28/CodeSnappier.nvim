@@ -36,7 +36,7 @@
     # The Rust `generator` crate, built as a native Lua module (cdylib).
     packages = forAllSystems ({
       pkgs,
-      system,
+      ...
     }: let
       inherit (pkgs) lib stdenv;
 
@@ -76,35 +76,17 @@
         then "dylib"
         else "so";
 
-      # The <os>-<arch>_generator.<ext> name that lua/codesnap/fetch.lua
-      # (get_platform_lib_name) looks for in the libs directory.
-      libName = let
-        osArch =
-          {
-            "x86_64-linux" = "linux-x86_64";
-            "aarch64-linux" = "linux-aarch64";
-            "x86_64-darwin" = "mac-x86_64";
-            "aarch64-darwin" = "mac-aarch64";
-          }.${
-            system
-          };
-      in "${osArch}_generator.${libExt}";
-
       plugin = pkgs.vimUtils.buildVimPlugin {
         pname = "codesnap.nvim";
         inherit version;
         src = self;
         doCheck = false;
 
-        # Provision the Nix-built generator where the runtime loader expects
-        # a pre-built library (lua/libs/<os>-<arch>_generator.<ext>), plus the
-        # matching .version marker. With both present, lua/codesnap/fetch.lua
-        # uses the library directly and never attempts a GitHub release
-        # download at runtime.
+        # Ship the Nix-built generator as the default native module the loader
+        # looks for (lua/generator.<ext>). Nothing is downloaded at runtime.
         postInstall = ''
-          mkdir -p $out/lua/libs
-          ln -s ${generator}/lib/libgenerator.${libExt} $out/lua/libs/${libName}
-          printf '%s' "${version}" > $out/lua/libs/.version
+          mkdir -p $out/lua
+          ln -s ${generator}/lib/libgenerator.${libExt} $out/lua/generator.${libExt}
         '';
       };
     in {

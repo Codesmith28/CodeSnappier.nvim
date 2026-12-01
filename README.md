@@ -8,7 +8,6 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Neovim-0.9+-57A143?logo=neovim&logoColor=fff&style=flat-square" alt="Neovim 0.9+" />
   <img src="https://img.shields.io/badge/Rust-Core-DEA584?logo=rust&logoColor=fff&style=flat-square" alt="Rust" />
-  <img src="https://img.shields.io/badge/Precompiled-Universal-blue?style=flat-square" alt="Precompiled" />
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License" />
 </p>
 
@@ -21,7 +20,7 @@
 - 🫥 **Transparent PNGs**: Clean transparent background with 20px padding (no unwanted gradients or TIFF issues).
 - 🪟 **macOS Title Bar**: Displays macOS traffic lights and repository-relative breadcrumbs.
 - ⚡ **Near-Instant (~98ms)**: Optimized Rust engine with non-blocking, detached async clipboard delivery.
-- 📦 **Zero Compilation**: Pre-compiled binaries downloaded automatically via GitHub Releases for macOS (Apple Silicon & Intel), Linux (x86_64 & ARM64), and Windows. No Rust or Cargo required.
+- 🦀 **Built From Source**: The native engine is compiled locally with Cargo. A Rust toolchain (`cargo` + `rustc`) is required — no prebuilt binaries are bundled or downloaded.
 
 ---
 
@@ -32,17 +31,20 @@
 | **Copy to Clipboard** (`:CodeSnappier`, ~10 lines) | ~1,225 ms | **~98 ms** | **~12x faster** |
 | **Save to Disk** (`:CodeSnappierSave`, ~10 lines) | ~180 ms | **~95 ms** | **~1.9x faster** |
 | **Clipboard Delivery Hand-off** | ~1,185 ms (blocking) | **~1.5 ms** (detached) | **~790x faster** |
-| **Format & Installation** | `.tiff` / requires Rust | **Pure PNG / Precompiled** | **Universal & Instant** |
+| **Format & Installation** | `.tiff` / requires Rust | **Pure PNG / built from source** | **Universal** |
 
 ---
 
 ## 📦 Installation
+
+> **Requires a Rust toolchain.** CodeSnappier compiles its native engine from source, so `cargo` and `rustc` must be installed (see [rustup.rs](https://rustup.rs)). The plugin builds automatically on first use, or eagerly via `build = "make build_generator"` below.
 
 ### [lazy.nvim](https://github.com/folke/lazy.nvim)
 
 ```lua
 {
   "Codesmith28/CodeSnappier.nvim",
+  build = "make build_generator",
   cmd = { "CodeSnappier", "CodeSnappierSave", "CodeSnap", "CodeSnapSave" },
   keys = {
     { "<leader>Cc", "<cmd>CodeSnappier<cr>", mode = "x", desc = "Copy snapshot to clipboard" },
@@ -64,23 +66,26 @@ use({
   config = function()
     require("codesnappier").setup()
   end,
+  run = "make build_generator",
 })
 ```
 
 #### [vim-plug](https://github.com/junegunn/vim-plug)
 ```vim
-Plug 'Codesmith28/CodeSnappier.nvim'
+Plug 'Codesmith28/CodeSnappier.nvim', { 'do': 'make build_generator' }
 ```
 </details>
 
 <details>
-<summary>Building from source (developers only)</summary>
+<summary>Building from source</summary>
 
 ```bash
 git clone https://github.com/Codesmith28/CodeSnappier.nvim.git ~/.local/share/nvim/lazy/CodeSnappier.nvim
 cd ~/.local/share/nvim/lazy/CodeSnappier.nvim
 make build_generator
 ```
+
+`cargo` and `rustc` must be on your `PATH`; the script exits with an error if they are missing.
 </details>
 
 ---

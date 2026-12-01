@@ -26,5 +26,3 @@ output.css
 lua/generator.so
 lua/generator.dylib
 lua/generator.dll
-lua/libs/
-libs/
