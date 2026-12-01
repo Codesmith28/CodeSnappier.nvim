@@ -4,6 +4,7 @@ local module = {
 
 local path_utils = require("codesnappier.utils.path")
 local platform = require("codesnappier.utils.platform")
+local uv = vim.uv or vim.loop
 
 local OS_LIB_EXTENSION_MAP = {
   mac = "dylib",
@@ -19,7 +20,7 @@ local build = {
   status = "idle", -- idle | building | ready | failed
   output = "",
   callbacks = {},
-  verified_source_mtime = {},
+  verified_builds = {},
 }
 
 function module.get_lib_extension()
@@ -85,16 +86,91 @@ local function latest_source_mtime(plugin_root)
   return max_mtime
 end
 
+local function get_stamp_file_path()
+  local state_dir = vim.fn.stdpath("state")
+  if type(state_dir) ~= "string" or state_dir == "" then
+    return nil
+  end
+  return path_utils.join(sep, state_dir, "codesnappier", "verified_builds.json")
+end
+
+local function read_stamp_table(stamp_path)
+  if not stamp_path or vim.fn.filereadable(stamp_path) ~= 1 then
+    return {}
+  end
+  local ok_read, lines = pcall(vim.fn.readfile, stamp_path)
+  if not ok_read or type(lines) ~= "table" or #lines == 0 then
+    return {}
+  end
+  local ok_decode, data = pcall(vim.json.decode, table.concat(lines, "\n"))
+  if not ok_decode or type(data) ~= "table" then
+    return {}
+  end
+  return data
+end
+
+local function stamp_key(plugin_root, profile)
+  return plugin_root .. "::" .. profile
+end
+
+local function get_verified_entry(plugin_root, profile)
+  local key = stamp_key(plugin_root, profile)
+  local cached = build.verified_builds[key]
+  if cached then
+    return cached
+  end
+
+  local data = read_stamp_table(get_stamp_file_path())
+  local entry = data[key]
+  if type(entry) == "table" then
+    build.verified_builds[key] = entry
+    return entry
+  end
+  return nil
+end
+
+local function save_verified_entry(plugin_root, profile, entry)
+  local key = stamp_key(plugin_root, profile)
+  build.verified_builds[key] = entry
+
+  local stamp_path = get_stamp_file_path()
+  if not stamp_path then
+    return
+  end
+
+  local stamp_dir = vim.fs.dirname(stamp_path)
+  if stamp_dir and stamp_dir ~= "" and vim.fn.isdirectory(stamp_dir) == 0 then
+    local ok_mkdir = pcall(vim.fn.mkdir, stamp_dir, "p")
+    if not ok_mkdir then
+      return
+    end
+  end
+
+  local data = read_stamp_table(stamp_path)
+  data[key] = entry
+  local ok_encode, encoded = pcall(vim.json.encode, data)
+  if not ok_encode or type(encoded) ~= "string" then
+    return
+  end
+
+  local tmp_path = stamp_path .. ".tmp." .. tostring(vim.fn.getpid())
+  local ok_write = pcall(vim.fn.writefile, { encoded }, tmp_path)
+  if not ok_write then
+    pcall(uv.fs_unlink, tmp_path)
+    return
+  end
+
+  local ok_rename = pcall(uv.fs_rename, tmp_path, stamp_path)
+  if not ok_rename then
+    pcall(uv.fs_unlink, tmp_path)
+    pcall(vim.fn.writefile, { encoded }, stamp_path)
+  end
+end
+
 -- True when the crate sources changed after the given library was built.
 local function sources_newer_than(lib_path, plugin_root, is_debug)
   local max_mtime = latest_source_mtime(plugin_root)
   if not max_mtime then
-    return false
-  end
-
-  local profile = is_debug and "debug" or "release"
-  local verified_mtime = build.verified_source_mtime[profile]
-  if verified_mtime and max_mtime <= verified_mtime then
     return false
   end
 
@@ -103,7 +179,23 @@ local function sources_newer_than(lib_path, plugin_root, is_debug)
     return false
   end
 
-  return max_mtime > lib_time
+  if max_mtime <= lib_time then
+    return false
+  end
+
+  local profile = is_debug and "debug" or "release"
+  local verified = get_verified_entry(plugin_root, profile)
+  if
+    verified
+    and verified.lib_path == lib_path
+    and verified.lib_mtime == lib_time
+    and verified.source_mtime
+    and max_mtime <= verified.source_mtime
+  then
+    return false
+  end
+
+  return true
 end
 
 local function lib_candidates(plugin_root, is_debug)
@@ -223,7 +315,6 @@ function module.build_async(is_debug, on_done)
   build.status = "building"
   build.output = ""
   build.callbacks = on_done and { on_done } or {}
-  notify("compiling the native generator in the background (this runs once per change)...", vim.log.levels.INFO)
 
   local stdout_chunks = {}
   local stderr_chunks = {}
@@ -263,13 +354,17 @@ function module.build_async(is_debug, on_done)
         local output = table.concat(parts, "\n")
         build.output = output
 
-        local ok = code == 0 and find_library_path(plugin_root, is_debug) ~= nil
+        local built_lib_path = find_library_path(plugin_root, is_debug)
+        local ok = code == 0 and built_lib_path ~= nil
         if ok then
           build.status = "ready"
           if started_source_mtime then
-            build.verified_source_mtime[profile] = started_source_mtime
+            save_verified_entry(plugin_root, profile, {
+              lib_path = built_lib_path,
+              lib_mtime = vim.fn.getftime(built_lib_path),
+              source_mtime = started_source_mtime,
+            })
           end
-          notify("the native generator was compiled successfully.", vim.log.levels.INFO)
         else
           build.status = "failed"
           local reason = code == 0 and "cargo produced no generator library"
